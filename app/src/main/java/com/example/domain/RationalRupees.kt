@@ -39,6 +39,9 @@ class RationalRupees private constructor(
     operator fun times(multiplier: Long): RationalRupees =
         of(numerator.multiply(BigInteger.valueOf(multiplier)), denominator)
 
+    operator fun div(divisor: Int): RationalRupees =
+        of(numerator, denominator.multiply(BigInteger.valueOf(divisor.toLong())))
+
     /** Rounds once to exact paise (1/100 rupee) using standard HALF_UP rounding. */
     fun toPaise(): Long {
         val scaled = BigDecimal(numerator.multiply(HUNDRED))

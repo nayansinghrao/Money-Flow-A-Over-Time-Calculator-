@@ -20,6 +20,20 @@ import org.junit.Test
  */
 class PayrollEngineTest {
 
+    @Test
+    fun fullCyclePaysFixedSalaryAndHistoricalOtUsesEntryCycle() {
+        for (date in listOf(IndiaDate(2026,3,1), IndiaDate(2024,3,1), IndiaDate(2026,5,1), IndiaDate(2026,1,1))) {
+            val cycle = PayrollEngine.cycleForDate(date)
+            val entry = DayOverride(date = date, dayType = DayType.HOLIDAY, workStatus = WorkStatus.HALF,
+                exitTime = ExitTime(19,30), overtimeEnabled = true)
+            val summary = PayrollEngine.calculateCycle(cycle, mapOf(date to entry), cycle.endDate)
+            val base = RationalRupees.of(15000, cycle.totalDays.toLong())
+            assertEquals(RationalRupees.of(15000), summary.earnedRegularPay)
+            assertEquals(base / 2, summary.earnedHolidayPremium)
+            assertEquals(base / 9, summary.earnedOvertimePay)
+        }
+    }
+
     private val workDay = IndiaDate(2026, 11, 25) // Wednesday
     private val saturday = IndiaDate(2026, 11, 28) // Saturday
     private val sunday = IndiaDate(2026, 11, 29) // Sunday
@@ -416,7 +430,7 @@ class PayrollEngineTest {
         assertEquals(IndiaDate(2026, 11, 1), fullMonthSummary.trackedWindowStart)
         assertEquals(25, fullMonthSummary.trackedElapsedDaysCount)
         assertEquals(5, fullMonthSummary.remainingDaysInMonth)
-        assertEquals(12527_78L, fullMonthSummary.earnedTotal.toPaise()) // 25*500 + 27.78
-        assertEquals(15027_78L, fullMonthSummary.estimatedMonthTotal.toPaise()) // 12527.78 + 5*500
+        assertEquals(1215681L, fullMonthSummary.earnedTotal.toPaise())
+        assertEquals(1465681L, fullMonthSummary.estimatedMonthTotal.toPaise())
     }
 }

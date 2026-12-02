@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.domain.PayrollEngine
 import com.example.domain.CycleSummary
 import com.example.domain.DayEarnings
 import com.example.domain.IndiaDate
@@ -81,7 +82,7 @@ fun DailyEarningsChartCard(
     val peakDateSet = summary.peakElapsedDays.map { it.date }.toSet()
     val maxChartRupees = max(
         1000.0,
-        summary.days.maxOfOrNull { if (it.isElapsed) it.totalPay.toDoubleApprox() else 500.0 } ?: 1000.0
+        summary.days.maxOfOrNull { if (it.isElapsed) it.totalPay.toDoubleApprox() else PayrollEngine.dailyRate(it.date).toDoubleApprox() } ?: 1000.0
     )
 
     val listState = rememberLazyListState()
@@ -313,8 +314,8 @@ private fun DailyBarColumn(
                 val corner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
 
                 if (!day.isElapsed) {
-                    // Future day: subtle dashed outline representing ₹500 normal forecast baseline
-                    val futureH = ((500.0 / maxChartRupees).toFloat() * maxH).coerceAtLeast(10.dp.toPx())
+                    // Future day: subtle dashed outline representing normal forecast baseline
+                    val futureH = ((PayrollEngine.dailyRate(day.date).toDoubleApprox() / maxChartRupees).toFloat() * maxH).coerceAtLeast(10.dp.toPx())
                     drawRoundRect(
                         color = CharcoalOutline,
                         topLeft = Offset(0f, maxH - futureH),
@@ -505,7 +506,7 @@ private fun SelectedDayBreakdownPanel(
         ) {
             BreakdownMiniCell(
                 label = "Regular",
-                amount = if (day.isElapsed) day.regularPay.formatInr() else "₹500 est.",
+                amount = if (day.isElapsed) day.regularPay.formatInr() else "${PayrollEngine.dailyRate(day.date).formatInr()} est.",
                 accent = JadeBrand,
                 modifier = Modifier.weight(1f)
             )

@@ -90,6 +90,7 @@ fun DayEditorSheet(
     onResetToDefault: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val base = remember(date) { PayrollEngine.dailyRate(date) }
     val autoDayType = remember(date) { PayrollEngine.defaultDayType(date) }
 
     var dayType by remember(date, existingOverride) {
@@ -166,7 +167,7 @@ fun DayEditorSheet(
                         text = when {
                             date == today -> "Today · IST"
                             date > today -> "Future date · excluded from earned"
-                            else -> "Auto default: ${autoDayType.displayLabel} (₹500)"
+                            else -> "Auto default: ${autoDayType.displayLabel} (${base.formatInr()})"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (date == today) MintHighlight else TextMuted
@@ -246,20 +247,9 @@ fun DayEditorSheet(
             ) {
                 statusOptions.forEach { option ->
                     val selected = workStatus == option
-                    val amountHint = when (dayType) {
-                        DayType.OFFICE_DAY -> when (option) {
-                            WorkStatus.FULL -> "₹500"
-                            WorkStatus.HALF -> "₹250"
-                            WorkStatus.LEAVE -> "₹0"
-                            WorkStatus.PAID_OFF -> "₹500"
-                        }
-                        DayType.SUNDAY, DayType.HOLIDAY -> when (option) {
-                            WorkStatus.PAID_OFF -> "₹500"
-                            WorkStatus.HALF -> "+₹250 = ₹750"
-                            WorkStatus.FULL -> "+₹500 = ₹1,000"
-                            WorkStatus.LEAVE -> "₹0"
-                        }
-                    }
+                    val amountHint = PayrollEngine.calculateDay(
+                        date, draftOverride.copy(workStatus = option, overtimeEnabled = false), today
+                    ).totalPay.formatInr()
                     SelectorOptionCard(
                         title = option.displayLabel,
                         subtitle = amountHint,
@@ -321,7 +311,7 @@ fun DayEditorSheet(
                                     color = TextPrimary
                                 )
                                 Text(
-                                    text = "After 18:30 · ₹500/18 per started 30m block",
+                                    text = "After 18:30 · ${(base / 18).formatInr()} per started 30m block",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextMuted
                                 )

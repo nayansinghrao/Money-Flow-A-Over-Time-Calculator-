@@ -417,7 +417,7 @@ fun CycleBreakdownRingCard(
                 RingLegendRow(
                     color = MintHighlight,
                     label = stringResource(id = R.string.legend_holiday_premium),
-                    subtitle = "Extra ₹250 half / ₹500 full worked premium",
+                    subtitle = "Half or full daily rate for holiday work",
                     amount = summary.earnedHolidayPremium,
                     sharePercent = (holidayFrac * 100f).roundToInt(),
                     tag = "legend_holiday_amount"
@@ -426,7 +426,7 @@ fun CycleBreakdownRingCard(
                     color = AmberOvertime,
                     label = stringResource(id = R.string.legend_overtime),
                     subtitle = if (summary.earnedOvertimeBlocks > 0) {
-                        "${summary.earnedOvertimeBlocks} × 30m blocks × ₹500/18 (exact rational sum)"
+                        "${summary.earnedOvertimeBlocks} × 30m blocks at 1/18 of the daily rate"
                     } else {
                         "No OT blocks selected in this cycle"
                     },

@@ -1,25 +1,9 @@
 package com.example.domain
 
-/**
- * Pure deterministic payroll calculation engine for MoneyFlow.
- *
- * Rules:
- * - India Standard Time local dates (YYYY-MM-DD).
- * - Salary cycle: 24th of month M through 23rd of month M+1 inclusive.
- * - Payday: 1st of the month following the cycle end (both salary and OT).
- * - Default day type: Sundays are SUNDAY; Mon-Sat (including Saturday) default to OFFICE_DAY.
- * - Office Day: Full = ₹500, Half = ₹250, Leave = ₹0.
- * - Sunday / Company Holiday: Paid Off = ₹500, Half Worked = ₹500 + ₹250 (= ₹750),
- *   Full Worked = ₹500 + ₹500 (= ₹1,000). Holiday/Sunday extras are separate from OT.
- * - OT: explicit toggle, worked dates only (no OT for leave or unworked holidays/Sundays).
- *   After 18:30, each started 30-min block counts; exact boundary stays at that count.
- *   OT = ceil(max(0, minutesAfter1830) / 30) * (500 / 18) rupees in exact rational arithmetic.
- * - Earned so far: elapsed dates (date <= today) within the cycle; every elapsed date
- *   automatically contributes its default pay even without opening an override.
- * - Forecast: earnedSoFar + (remainingDates * ₹500), zero future OT or speculative holiday work.
- * - Non-30-day cycles: daily rate totals shown with provisional projection flag.
- */
+/** Calculates salary from the inclusive 24th–23rd cycle of each entry. */
 object PayrollEngine {
+    fun dailyRate(date: IndiaDate): RationalRupees =
+        RationalRupees.of(15_000L, cycleForDate(date).totalDays.toLong())
 
     fun defaultDayType(date: IndiaDate): DayType =
         if (date.isSunday()) DayType.SUNDAY else DayType.OFFICE_DAY
@@ -115,24 +99,25 @@ object PayrollEngine {
         val overtimeEnabled = override?.overtimeEnabled ?: false
 
         // Base regular pay and holiday/Sunday work premium
+        val base = dailyRate(date)
         val regularPay: RationalRupees
         val holidayPremium: RationalRupees
         when (dayType) {
             DayType.OFFICE_DAY -> {
                 regularPay = when (workStatus) {
-                    WorkStatus.FULL -> RationalRupees.RUPEES_500
-                    WorkStatus.HALF -> RationalRupees.RUPEES_250
+                    WorkStatus.FULL -> base
+                    WorkStatus.HALF -> base / 2
                     WorkStatus.LEAVE -> RationalRupees.ZERO
-                    WorkStatus.PAID_OFF -> RationalRupees.RUPEES_500
+                    WorkStatus.PAID_OFF -> base
                 }
                 holidayPremium = RationalRupees.ZERO
             }
             DayType.SUNDAY, DayType.HOLIDAY -> {
-                regularPay = RationalRupees.RUPEES_500
+                regularPay = base
                 holidayPremium = when (workStatus) {
                     WorkStatus.PAID_OFF -> RationalRupees.ZERO
-                    WorkStatus.HALF -> RationalRupees.RUPEES_250
-                    WorkStatus.FULL -> RationalRupees.RUPEES_500
+                    WorkStatus.HALF -> base / 2
+                    WorkStatus.FULL -> base
                     WorkStatus.LEAVE -> RationalRupees.ZERO
                 }
             }
@@ -142,7 +127,7 @@ object PayrollEngine {
         val otEligible = overtimeEnabled && workStatus.isWorked() && exitTime != null
         val otBlocks = if (otEligible) exitTime!!.overtimeHalfHourBlocks else 0
         val overtimePay = if (otBlocks > 0) {
-            RationalRupees.OT_BLOCK_RATE * otBlocks
+            (base / 18) * otBlocks
         } else {
             RationalRupees.ZERO
         }
@@ -186,8 +171,8 @@ object PayrollEngine {
         val earnedTotal = earnedRegular + earnedHoliday + earnedOvertime
         val earnedOtBlocks = elapsedDays.sumOf { it.overtimeBlocks }
 
-        // Forecast = earned so far + normal ₹500/day for remaining future dates (zero future OT/holiday work)
-        val remainingNormalPay = RationalRupees.RUPEES_500 * remainingDaysCount
+        // Forecast = earned so far + normal daily rate for remaining future dates (zero future OT/holiday work)
+        val remainingNormalPay = dailyRate(cycle.startDate) * remainingDaysCount
         val forecastTotal = earnedTotal + remainingNormalPay
 
         val maxElapsedPay = elapsedDays.maxOfOrNull { it.totalPay }
@@ -214,7 +199,7 @@ object PayrollEngine {
             earnedOvertimeBlocks = earnedOtBlocks,
             remainingNormalPay = remainingNormalPay,
             forecastTotal = forecastTotal,
-            isForecastProvisional = cycle.isNonStandardLength,
+            isForecastProvisional = false,
             peakElapsedDays = peakElapsedDays
         )
     }
@@ -260,7 +245,7 @@ object PayrollEngine {
         val earnedTotal = earnedRegular + earnedHoliday + earnedOvertime
         val earnedOtBlocks = elapsedBreakdowns.sumOf { it.overtimeBlocks }
 
-        val remainingNormalPay = RationalRupees.RUPEES_500 * remainingDaysInMonth
+        val remainingNormalPay = (1..remainingDaysInMonth).map { dailyRate(today.plusDays(it.toLong())) }.sumRupees()
         val estimatedMonthTotal = earnedTotal + remainingNormalPay
 
         return MonthlySummary(
